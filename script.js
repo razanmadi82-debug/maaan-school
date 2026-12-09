@@ -14,3 +14,19 @@ document.getElementById('contactForm').addEventListener('submit', event => {
   document.getElementById('formNote').textContent =
     'شكراً لمشاركتك. هذا النموذج تجريبي حالياً ولم تُرسل الرسالة؛ يلزم ربطه بخدمة استقبال رسائل.';
 });
+// اختبار الاتصال مع Supabase
+async function testSupabaseConnection() {
+  const { data, error } = await supabaseClient
+    .from('submissions')
+    .select('id')
+    .limit(1);
+
+  if (error) {
+    console.error('Supabase connection error:', error.message);
+    return;
+  }
+
+  console.log('Supabase connected successfully!');
+}
+
+testSupabaseConnection();
