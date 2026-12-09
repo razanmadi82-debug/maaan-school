@@ -1,6 +1,6 @@
 const SUPABASE_URL = 'https://piprittittpckwsieecs.supabase.co';
 
-const SUPABASE_ANON_KEY = 'ضعي_هنا_Publishable_Key';
+const SUPABASE_ANON_KEY = 'YOUR_PUBLISHABLE_KEY';
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
