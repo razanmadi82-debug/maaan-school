@@ -30,45 +30,17 @@ if (year) {
 
 // =====================================
 // أنواع الملفات المسموحة
-// نعتمد على الامتداد ونرسل MIME موحداً
 // =====================================
 const allowedFiles = {
-  mp3: {
-    mime: 'audio/mpeg',
-    category: 'تسجيل صوتي'
-  },
-  wav: {
-    mime: 'audio/wav',
-    category: 'تسجيل صوتي'
-  },
-  mp4: {
-    mime: 'video/mp4',
-    category: 'فيديو'
-  },
-  mov: {
-    mime: 'video/quicktime',
-    category: 'فيديو'
-  },
-  jpg: {
-    mime: 'image/jpeg',
-    category: 'صورة'
-  },
-  jpeg: {
-    mime: 'image/jpeg',
-    category: 'صورة'
-  },
-  png: {
-    mime: 'image/png',
-    category: 'صورة'
-  },
-  webp: {
-    mime: 'image/webp',
-    category: 'صورة'
-  },
-  pdf: {
-    mime: 'application/pdf',
-    category: 'ملف PDF'
-  }
+  mp3: { mime: 'audio/mpeg', category: 'تسجيل صوتي' },
+  wav: { mime: 'audio/wav', category: 'تسجيل صوتي' },
+  mp4: { mime: 'video/mp4', category: 'فيديو' },
+  mov: { mime: 'video/quicktime', category: 'فيديو' },
+  jpg: { mime: 'image/jpeg', category: 'صورة' },
+  jpeg: { mime: 'image/jpeg', category: 'صورة' },
+  png: { mime: 'image/png', category: 'صورة' },
+  webp: { mime: 'image/webp', category: 'صورة' },
+  pdf: { mime: 'application/pdf', category: 'ملف PDF' }
 };
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
@@ -113,37 +85,38 @@ if (contactForm) {
       return;
     }
 
-    // التحقق من نوع المشاركة والمرفق
     let fileRule = null;
     let extension = '';
 
+    // =====================================
+    // التحقق من الملف
+    // =====================================
     if (file) {
 
-     const fileName = file.name.trim();
-const lastDot = fileName.lastIndexOf('.');
+      const fileName = file.name.trim();
+      const lastDot = fileName.lastIndexOf('.');
 
-extension = lastDot >= 0
-  ? fileName.substring(lastDot + 1).trim().toLowerCase()
-  : '';
+      extension = lastDot >= 0
+        ? fileName.substring(lastDot + 1).trim().toLowerCase()
+        : '';
 
-fileRule = allowedFiles[extension];
- 
+      fileRule = allowedFiles[extension];
 
       if (!fileRule) {
         formNote.textContent =
-          'نوع الملف غير مسموح. يرجى اختيار ملف من الأنواع المحددة.';
-        return;
-      }
-
-      if (file.size > MAX_FILE_SIZE) {
-        formNote.textContent =
-          'حجم الملف أكبر من 25 MB.';
+          'نوع الملف غير مسموح. الأنواع المسموحة: JPG, JPEG, PNG, WEBP, PDF, MP3, WAV, MP4, MOV.';
         return;
       }
 
       if (file.size === 0) {
         formNote.textContent =
           'الملف فارغ، يرجى اختيار ملف آخر.';
+        return;
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        formNote.textContent =
+          'حجم الملف أكبر من 25 MB.';
         return;
       }
 
@@ -160,7 +133,9 @@ fileRule = allowedFiles[extension];
       return;
     }
 
+    // =====================================
     // بدء الإرسال
+    // =====================================
     if (button) {
       button.disabled = true;
       button.textContent = 'جارٍ إرسال المشاركة...';
@@ -168,12 +143,14 @@ fileRule = allowedFiles[extension];
 
     formNote.textContent = '';
 
+    let uploadedPath = null;
+
     try {
 
       let mediaData = {};
 
       // =====================================
-      // رفع الملف إلى Supabase Storage
+      // رفع الملف إلى Storage
       // =====================================
       if (file) {
 
@@ -196,6 +173,8 @@ fileRule = allowedFiles[extension];
           throw uploadError;
         }
 
+        uploadedPath = uploadData.path;
+
         mediaData = {
           media_path: uploadData.path,
           media_type: fileRule.mime,
@@ -205,7 +184,7 @@ fileRule = allowedFiles[extension];
       }
 
       // =====================================
-      // حفظ بيانات المشاركة في جدول submissions
+      // حفظ المشاركة في قاعدة البيانات
       // =====================================
       const description =
         message +
@@ -227,7 +206,6 @@ fileRule = allowedFiles[extension];
         throw insertError;
       }
 
-      // نجاح الإرسال
       formNote.textContent =
         'شكراً لمشاركتك! وصلت المشاركة بنجاح وهي بانتظار مراجعة إدارة المبادرة.';
 
