@@ -101,6 +101,10 @@ if (contactForm) {
         : '';
 
       fileRule = allowedFiles[extension];
+      console.log('اسم الملف:', file.name);
+console.log('الامتداد المستخرج:', extension);
+console.log('نوع المشاركة المختار:', category);
+console.log('قاعدة الملف:', fileRule);
 
       if (!fileRule) {
         formNote.textContent =
