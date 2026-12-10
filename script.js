@@ -74,8 +74,9 @@ if (contactForm) {
     const name = (formData.get('name') || '').trim();
     const email = (formData.get('email') || '').trim();
     const message = (formData.get('message') || '').trim();
-    const category = formData.get('category');
-
+    const category = document.querySelector(
+  '#contactForm select[name="category"]'
+)?.value;
     const file = fileInput?.files?.[0] || null;
 
     // التحقق من الحقول
