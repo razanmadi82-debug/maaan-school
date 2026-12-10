@@ -119,8 +119,15 @@ if (contactForm) {
 
     if (file) {
 
-      extension = file.name.split('.').pop().toLowerCase();
-      fileRule = allowedFiles[extension];
+     const fileName = file.name.trim();
+const lastDot = fileName.lastIndexOf('.');
+
+extension = lastDot >= 0
+  ? fileName.substring(lastDot + 1).trim().toLowerCase()
+  : '';
+
+fileRule = allowedFiles[extension];
+ 
 
       if (!fileRule) {
         formNote.textContent =
