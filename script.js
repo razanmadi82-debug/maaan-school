@@ -23,7 +23,22 @@ if (year) {
   year.textContent = new Date().getFullYear();
 }
 
-// نموذج التواصل مع Supabase
+// إعدادات الملفات المسموحة
+const allowedFiles = {
+  mp3: { mime: ['audio/mpeg'], category: 'تسجيل صوتي' },
+  wav: { mime: ['audio/wav', 'audio/x-wav'], category: 'تسجيل صوتي' },
+  mp4: { mime: ['video/mp4'], category: 'فيديو' },
+  mov: { mime: ['video/quicktime'], category: 'فيديو' },
+  jpg: { mime: ['image/jpeg'], category: 'صورة' },
+  jpeg: { mime: ['image/jpeg'], category: 'صورة' },
+  png: { mime: ['image/png'], category: 'صورة' },
+  webp: { mime: ['image/webp'], category: 'صورة' },
+  pdf: { mime: ['application/pdf'], category: 'ملف PDF' }
+};
+
+const MAX_FILE_SIZE = 25 * 1024 * 1024;
+
+// نموذج المشاركة
 const contactForm = document.getElementById('contactForm');
 const formNote = document.getElementById('formNote');
 
@@ -31,7 +46,8 @@ if (contactForm) {
   contactForm.addEventListener('submit', async (event) => {
     event.preventDefault();
 
-    const submitButton = contactForm.querySelector('button[type="submit"]');
+    const button = contactForm.querySelector('button[type="submit"]');
+    const fileInput = document.getElementById('mediaFile');
 
     if (!window.supabaseClient) {
       formNote.textContent = 'تعذر الاتصال بالخدمة. يرجى المحاولة لاحقاً.';
@@ -40,29 +56,101 @@ if (contactForm) {
 
     const formData = new FormData(contactForm);
 
-    const name = formData.get('name').trim();
-    const email = formData.get('email').trim();
-    const message = formData.get('message').trim();
+    const name = (formData.get('name') || '').trim();
+    const email = (formData.get('email') || '').trim();
+    const message = (formData.get('message') || '').trim();
+    const category = formData.get('category');
+    const file = fileInput?.files?.[0] || null;
 
-    submitButton.disabled = true;
-    submitButton.textContent = 'جارٍ الإرسال...';
+    if (!name || !message || !category) {
+      formNote.textContent = 'يرجى تعبئة الحقول المطلوبة.';
+      return;
+    }
+
+    // التحقق من الملف
+    if (file) {
+      const extension = file.name.split('.').pop().toLowerCase();
+      const fileRule = allowedFiles[extension];
+
+      if (!fileRule) {
+        formNote.textContent = 'نوع الملف غير مسموح.';
+        return;
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        formNote.textContent = 'حجم الملف أكبر من 25 MB.';
+        return;
+      }
+
+      if (file.type && !fileRule.mime.includes(file.type)) {
+        formNote.textContent = 'نوع الملف لا يتطابق مع امتداده.';
+        return;
+      }
+
+      if (fileRule.category !== category) {
+        formNote.textContent = 'نوع المشاركة لا يتطابق مع الملف المرفق.';
+        return;
+      }
+    } else if (category !== 'خواطر ومقترحات') {
+      formNote.textContent = 'يرجى إرفاق الملف المناسب لنوع المشاركة.';
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = 'جارٍ إرسال المشاركة...';
     formNote.textContent = '';
 
+    let uploadedPath = null;
+
     try {
-      const { error } = await window.supabaseClient
+      let mediaData = {};
+
+      // رفع الملف إلى Storage إذا وجد
+      if (file) {
+        const extension = file.name.split('.').pop().toLowerCase();
+        const safeName = file.name
+          .replace(/[^a-zA-Z0-9._-]/g, '_')
+          .slice(-100);
+
+        const filePath =
+          'uploads/' + crypto.randomUUID() + '-' + safeName;
+
+        const { data: uploadData, error: uploadError } =
+          await window.supabaseClient.storage
+            .from('submissions-media')
+            .upload(filePath, file, {
+              contentType: file.type || allowedFiles[extension].mime[0],
+              upsert: false
+            });
+
+        if (uploadError) throw uploadError;
+
+        uploadedPath = uploadData.path;
+
+        mediaData = {
+          media_path: uploadData.path,
+          media_type: file.type || allowedFiles[extension].mime[0],
+          media_name: file.name,
+          media_size: file.size
+        };
+      }
+
+      // حفظ بيانات المشاركة
+      const { error: insertError } = await window.supabaseClient
         .from('submissions')
         .insert([{
-          title: 'رسالة تواصل من ' + name,
+          title: category + ' من ' + name,
           description: message + (email ? '\nالبريد الإلكتروني: ' + email : ''),
-          category: 'contact',
+          category: category,
           'submitter-name': name,
-          status: 'pending'
+          status: 'pending',
+          ...mediaData
         }]);
 
-      if (error) throw error;
+      if (insertError) throw insertError;
 
       formNote.textContent =
-        'شكراً لمشاركتك! وصلت رسالتك بنجاح، وستتم مراجعتها من إدارة المبادرة.';
+        'شكراً لمشاركتك! وصلت المشاركة بنجاح وهي بانتظار مراجعة إدارة المبادرة.';
 
       contactForm.reset();
 
@@ -70,10 +158,11 @@ if (contactForm) {
       console.error('Submission error:', error);
 
       formNote.textContent =
-        'لم نتمكن من إرسال الرسالة. يرجى المحاولة مرة أخرى.';
+        'تعذر إرسال المشاركة. يرجى المحاولة مرة أخرى.';
+
     } finally {
-      submitButton.disabled = false;
-      submitButton.textContent = 'إرسال الرسالة';
+      button.disabled = false;
+      button.textContent = 'إرسال المشاركة';
     }
   });
 }
