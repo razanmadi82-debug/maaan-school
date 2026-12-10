@@ -1,0 +1,382 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة إدارة المبادرة</title>
+
+  <style>
+    body {
+      font-family: Tahoma, Arial, sans-serif;
+      background: #f5f1fa;
+      color: #333;
+      margin: 0;
+      padding: 25px;
+    }
+
+    .container {
+      max-width: 950px;
+      margin: 30px auto;
+    }
+
+    .panel {
+      background: white;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 3px 15px #00000012;
+      margin-bottom: 20px;
+    }
+
+    h1, h2 {
+      color: #6941a5;
+    }
+
+    input {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px;
+      margin: 12px 0;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+    }
+
+    button {
+      border: 0;
+      padding: 11px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin: 5px;
+      font-size: 14px;
+    }
+
+    .primary {
+      background: #7046a8;
+      color: white;
+    }
+
+    .approve {
+      background: #218838;
+      color: white;
+    }
+
+    .reject {
+      background: #c0392b;
+      color: white;
+    }
+
+    .logout {
+      background: #555;
+      color: white;
+    }
+
+    .submission {
+      border: 1px solid #e5dcef;
+      padding: 18px;
+      margin: 15px 0;
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    .submission img,
+    .submission video {
+      max-width: 100%;
+      max-height: 300px;
+      display: block;
+      margin: 12px 0;
+      border-radius: 8px;
+    }
+
+    audio {
+      max-width: 100%;
+      margin: 12px 0;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .message {
+      color: #7046a8;
+      margin-top: 12px;
+    }
+
+    .muted {
+      color: #777;
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="panel">
+    <h1>لوحة إدارة مبادرة معاً يداً بيد</h1>
+    <p>إدارة ومراجعة مشاركات المدرسة</p>
+  </div>
+
+  <div class="panel" id="loginPanel">
+    <h2>تسجيل دخول الإدارة</h2>
+
+    <form id="loginForm">
+      <input
+        type="email"
+        id="adminEmail"
+        placeholder="البريد الإلكتروني"
+        required
+      >
+
+      <input
+        type="password"
+        id="adminPassword"
+        placeholder="كلمة المرور"
+        required
+      >
+
+      <button class="primary" type="submit">
+        تسجيل الدخول
+      </button>
+    </form>
+
+    <p class="message" id="loginMessage"></p>
+  </div>
+
+  <div class="panel hidden" id="dashboard">
+
+    <h2>المشاركات الواردة</h2>
+
+    <button class="primary" id="refreshButton">
+      تحديث المشاركات
+    </button>
+
+    <button class="logout" id="logoutButton">
+      تسجيل الخروج
+    </button>
+
+    <p class="message" id="dashboardMessage"></p>
+
+    <div id="submissionsList"></div>
+
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+
+<script>
+
+const client = window.supabaseClient;
+
+const loginPanel = document.getElementById('loginPanel');
+const dashboard = document.getElementById('dashboard');
+const loginMessage = document.getElementById('loginMessage');
+const dashboardMessage = document.getElementById('dashboardMessage');
+const submissionsList = document.getElementById('submissionsList');
+
+if (!client) {
+  loginMessage.textContent = 'تعذر الاتصال بقاعدة البيانات.';
+}
+
+// تسجيل الدخول
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+
+  e.preventDefault();
+
+  loginMessage.textContent = 'جارٍ تسجيل الدخول...';
+
+  const email = document.getElementById('adminEmail').value;
+  const password = document.getElementById('adminPassword').value;
+
+  const { error } = await client.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    loginMessage.textContent = 'فشل تسجيل الدخول. تأكدي من بيانات الحساب.';
+    return;
+  }
+
+  loginPanel.classList.add('hidden');
+  dashboard.classList.remove('hidden');
+
+  loadSubmissions();
+
+});
+
+// تحميل المشاركات
+async function loadSubmissions() {
+
+  submissionsList.replaceChildren();
+  dashboardMessage.textContent = 'جارٍ تحميل المشاركات...';
+
+  const { data, error } = await client
+    .from('submissions')
+    .select('*')
+    .order('createdat', { ascending: false });
+
+  if (error) {
+    dashboardMessage.textContent =
+      'تعذر تحميل المشاركات: ' + error.message;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    dashboardMessage.textContent = 'لا توجد مشاركات حالياً.';
+    return;
+  }
+
+  dashboardMessage.textContent =
+    'عدد المشاركات: ' + data.length;
+
+  for (const item of data) {
+
+    const card = document.createElement('div');
+    card.className = 'submission';
+
+    const title = document.createElement('h3');
+    title.textContent = item.title || 'مشاركة بدون عنوان';
+
+    const description = document.createElement('p');
+    description.textContent = item.description || '';
+
+    const category = document.createElement('p');
+    category.textContent = 'نوع المشاركة: ' + (item.category || '');
+
+    const submitter = document.createElement('p');
+    submitter.textContent =
+      'اسم المرسل: ' + (item['submitter-name'] || 'غير محدد');
+
+    const status = document.createElement('p');
+    status.textContent = 'الحالة: ' + (item.status || '');
+
+    card.append(title, description, category, submitter, status);
+
+    // عرض المرفق الخاص
+    if (item.media_path) {
+
+      const { data: signedData, error: signedError } =
+        await client.storage
+          .from('submissions-media')
+          .createSignedUrl(item.media_path, 3600);
+
+      if (signedData && !signedError) {
+
+        const url = signedData.signedUrl;
+        const type = item.media_type || '';
+
+        if (type.startsWith('image/')) {
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = 'صورة المشاركة';
+          card.appendChild(img);
+
+        } else if (type.startsWith('audio/')) {
+          const audio = document.createElement('audio');
+          audio.controls = true;
+          audio.src = url;
+          card.appendChild(audio);
+
+        } else if (type.startsWith('video/')) {
+          const video = document.createElement('video');
+          video.controls = true;
+          video.src = url;
+          card.appendChild(video);
+        }
+
+        const fileLink = document.createElement('a');
+        fileLink.href = url;
+        fileLink.target = '_blank';
+        fileLink.rel = 'noopener noreferrer';
+        fileLink.textContent = 'فتح أو تحميل الملف المرفق';
+        card.appendChild(fileLink);
+
+      } else {
+        const fileError = document.createElement('p');
+        fileError.textContent = 'تعذر فتح الملف المرفق.';
+        card.appendChild(fileError);
+      }
+    }
+
+    // أزرار مراجعة المشاركات
+    if (item.status === 'pending') {
+
+      const approveButton = document.createElement('button');
+      approveButton.className = 'approve';
+      approveButton.textContent = 'موافقة';
+
+      approveButton.addEventListener('click', () => {
+        updateStatus(item.id, 'approved');
+      });
+
+      const rejectButton = document.createElement('button');
+      rejectButton.className = 'reject';
+      rejectButton.textContent = 'رفض';
+
+      rejectButton.addEventListener('click', () => {
+        updateStatus(item.id, 'rejected');
+      });
+
+      card.append(approveButton, rejectButton);
+    }
+
+    submissionsList.appendChild(card);
+  }
+}
+
+// تغيير حالة المشاركة
+async function updateStatus(id, newStatus) {
+
+  const { error } = await client
+    .from('submissions')
+    .update({ status: newStatus })
+    .eq('id', id);
+
+  if (error) {
+    dashboardMessage.textContent =
+      'تعذر تحديث المشاركة: ' + error.message;
+    return;
+  }
+
+  dashboardMessage.textContent = 'تم تحديث حالة المشاركة.';
+  loadSubmissions();
+}
+
+// تحديث القائمة
+document.getElementById('refreshButton')
+  .addEventListener('click', loadSubmissions);
+
+// تسجيل الخروج
+document.getElementById('logoutButton')
+  .addEventListener('click', async () => {
+
+    await client.auth.signOut();
+
+    dashboard.classList.add('hidden');
+    loginPanel.classList.remove('hidden');
+
+    submissionsList.replaceChildren();
+  });
+
+// التحقق من الجلسة السابقة
+async function checkSession() {
+
+  const { data } = await client.auth.getSession();
+
+  if (data.session) {
+    loginPanel.classList.add('hidden');
+    dashboard.classList.remove('hidden');
+    loadSubmissions();
+  }
+}
+
+checkSession();
+
+</script>
+
+</body>
+</html>
